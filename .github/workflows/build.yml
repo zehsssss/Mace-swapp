@@ -18,18 +18,31 @@ jobs:
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;28.2.13676358" "cmake;3.31.0"
           sudo apt-get update
           sudo apt-get install -y ninja-build
-      - name: Compilar
+      - name: Compilar variantes
         run: |
           CMAKE="$ANDROID_HOME/cmake/3.31.0/bin/cmake"
-          "$CMAKE" -S mod -B build -G Ninja \
-            -DCMAKE_BUILD_TYPE=Release \
-            -DCMAKE_TOOLCHAIN_FILE="$ANDROID_HOME/ndk/28.2.13676358/build/cmake/android.toolchain.cmake" \
-            -DANDROID_ABI=arm64-v8a \
-            -DANDROID_PLATFORM=android-26 \
-            -DANDROID_STL=c++_shared
-          "$CMAKE" --build build --target levi_package --parallel 2
+          S='s/!hook(mSurvivalHook, kSurvivalUseItemSig, \&survivalUseItem, \&gSurvivalUseItem)/false/'
+          G='s/!hook(mGameModeHook, kGameModeUseItemSig, \&gameModeUseItem, \&gGameModeUseItem)/false/'
+          cp mod/src/main.cpp original.cpp
+          mkdir out
+          for v in A B C; do
+            case $v in
+              A) sed -e "$S" -e "$G" original.cpp > mod/src/main.cpp ;;
+              B) sed -e "$S" original.cpp > mod/src/main.cpp ;;
+              C) sed -e "$G" original.cpp > mod/src/main.cpp ;;
+            esac
+            "$CMAKE" -S mod -B build-$v -G Ninja \
+              -DMOD_NAME="Mace Swap $v" \
+              -DCMAKE_BUILD_TYPE=Release \
+              -DCMAKE_TOOLCHAIN_FILE="$ANDROID_HOME/ndk/28.2.13676358/build/cmake/android.toolchain.cmake" \
+              -DANDROID_ABI=arm64-v8a \
+              -DANDROID_PLATFORM=android-26 \
+              -DANDROID_STL=c++_shared
+            "$CMAKE" --build build-$v --target levi_package --parallel 2
+            cp build-$v/*.levipack out/MaceSwap-$v.levipack
+          done
       - uses: actions/upload-artifact@v4
         with:
-          name: mace-swap-android-arm64
-          path: build/*.levipack
+          name: mace-swap-pruebas
+          path: out/*.levipack
           if-no-files-found: error
